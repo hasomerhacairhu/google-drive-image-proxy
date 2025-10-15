@@ -22,3 +22,4 @@ env/
 # Local env files
 .env
 sa.json
+server.pid
