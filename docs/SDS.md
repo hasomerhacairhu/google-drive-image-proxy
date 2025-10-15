@@ -102,9 +102,9 @@ A public, read-only image proxy and resizer that serves images stored in Google 
 
 ## 12) Configuration (Environment Variables)
 
-* `PORT`: HTTP port (default 3000 on App Platform).
+* `PORT`: HTTP port (default 80 on App Platform).
 * `GCP_SA_JSON`: Complete Service Account JSON (as a single secret env var).
-* `DRIVE_PARENT_WHITELIST`: Comma-separated Drive folder IDs or driveId values.
+* Parent allowlist removed: the service will serve any Drive file the service account can access. Use Drive sharing to restrict access if needed.
 * `MAX_ORIGINAL_BYTES`: Maximum original file size in bytes (e.g., 26214400 for 25 MiB).
 * `BASE_URL`: External base URL (e.g., `https://img.somer.hu`).
 * `LOG_LEVEL`: `INFO` or `DEBUG`.

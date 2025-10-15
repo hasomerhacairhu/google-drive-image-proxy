@@ -74,13 +74,7 @@ def stream_original(file_id: str, request: Request):
         logger.debug("metadata.found", extra={"request_id": request.state.request_id, "file_id": file_id, "parents": meta.get("parents"), "driveId": meta.get("driveId")})
     if not meta:
         raise HTTPException(status_code=404, detail="file not found or inaccessible")
-    # Parent/drive allowlist enforcement
-    whitelist = settings.whitelist_set()
-    parents = meta.get("parents") or []
-    drive_id = meta.get("driveId")
-    allowed = bool(whitelist & set(parents)) or (drive_id in whitelist)
-    if whitelist and not allowed:
-        raise HTTPException(status_code=403, detail="file not in allowed parents or drive")
+    # No parent allowlist enforced; serve any accessible file the SA can read
 
     size = meta.get("size") or 0
     if settings.MAX_ORIGINAL_BYTES and size > settings.MAX_ORIGINAL_BYTES:

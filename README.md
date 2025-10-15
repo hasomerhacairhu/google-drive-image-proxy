@@ -20,7 +20,7 @@ PowerShell (Windows):
 python -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
  $env:PORT = 80
-# Provide GCP_SA_JSON and DRIVE_PARENT_WHITELIST as env vars before running
+# Provide GCP_SA_JSON as env var before running
 uvicorn src.app.main:app --host 0.0.0.0 --port $env:PORT
 ```
 
@@ -30,7 +30,7 @@ POSIX shell:
 python -m venv .venv; source .venv/bin/activate
 pip install -r requirements.txt
 export PORT=80
-# Provide GCP_SA_JSON and DRIVE_PARENT_WHITELIST as env vars before running
+# Provide GCP_SA_JSON as env var before running
 uvicorn src.app.main:app --host 0.0.0.0 --port $PORT
 ```
 
@@ -38,7 +38,7 @@ Docker (build + run):
 
 ```bash
 docker build -t img-proxy .
-docker run -e PORT=80 -e GCP_SA_JSON="$(cat sa.json | jq -c .)" -e DRIVE_PARENT_WHITELIST="<id1>,<id2>" -p 80:80 img-proxy
+docker run -e PORT=80 -e GCP_SA_JSON="$(cat sa.json | jq -c .)" -p 80:80 img-proxy
 ```
 
 Running tests
@@ -77,7 +77,7 @@ Set runtime to Python. Use the run command:
 uvicorn src.app.main:app --host 0.0.0.0 --port $PORT
 ```
 
-Set `PORT` to `3000` in App Platform, and store `GCP_SA_JSON` as an encrypted secret. Configure other env vars per `SDS.md`.
+Set `PORT` to `80` in App Platform, and store `GCP_SA_JSON` as an encrypted secret. Configure other env vars per `SDS.md`.
 
 Acceptance checklist (implemented)
 
@@ -149,16 +149,13 @@ echo "GCP_SA_JSON=$GCP_SA_JSON" >> .env
 - Pass the compacted JSON to `docker run` (example already in this README):
 
 ```bash
-docker run -e PORT=3000 -e GCP_SA_JSON="$GCP_SA_JSON" -e DRIVE_PARENT_WHITELIST="<id1>,<id2>" -p 3000:3000 img-proxy
+docker run -e PORT=80 -e GCP_SA_JSON="$GCP_SA_JSON" -p 80:80 img-proxy
 ```
 
 Notes & troubleshooting
 
 - Prefer storing `GCP_SA_JSON` as a sealed/secret value in your cloud provider (DigitalOcean/Heroku/GCP Secret Manager) rather than a local `.env` file when possible.
 - If you see warnings like "python-dotenv could not parse statement starting at line ..." it usually means your `.env` contains multi-line values. Replacing the value with a compact single-line JSON will stop the warning and allow the app's JSON validator to decode the value.
-- `DRIVE_PARENT_WHITELIST` should be a comma-separated list of allowed parent IDs (no trailing comma):
-
-```
-DRIVE_PARENT_WHITELIST=0A1B2C3D4E5F,1234567890ABCDEF
-```
+Remove parent-drive allowlist usage; the app will serve any Drive file the
+service account can access. Use Drive sharing to restrict access if desired.
 

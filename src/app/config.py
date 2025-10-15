@@ -11,17 +11,13 @@ from typing import Optional, Set
 
 from pydantic import BaseSettings, Field, ValidationError, validator
 
-# Capture developer env at import time
-ORIGINAL_DRIVE_PARENT_WHITELIST = os.environ.get("DRIVE_PARENT_WHITELIST")
-
 
 class Settings(BaseSettings):
     PORT: int = Field(80, env="PORT", ge=1, le=65535)
     # Allow a safe default for tests/local runs; production should set a real
     # compact single-line service account JSON in the GCP_SA_JSON env var.
     GCP_SA_JSON: str = Field("{}", env="GCP_SA_JSON")
-    # Keep raw env string here to avoid pydantic JSON parsing errors; use whitelist_set() to parse.
-    DRIVE_PARENT_WHITELIST: str = Field("", env="DRIVE_PARENT_WHITELIST")
+    # DRIVE_PARENT_WHITELIST removed: this app serves any reachable file
     MAX_ORIGINAL_BYTES: int = Field(26214400, env="MAX_ORIGINAL_BYTES", gt=0)
     BASE_URL: Optional[str] = Field("", env="BASE_URL")
     LOG_LEVEL: str = Field("INFO", env="LOG_LEVEL")
@@ -42,22 +38,7 @@ class Settings(BaseSettings):
         return v
 
 
-    @validator("DRIVE_PARENT_WHITELIST", pre=True)
-    def parse_whitelist(cls, v) -> Set[str]:
-        # Allow any raw input; parsing will be done by whitelist_set().
-        if v is None:
-            return ""
-        return str(v)
-
-    def whitelist_set(self) -> Set[str]:
-        """Return the parsed whitelist as a set of trimmed IDs.
-
-        Accepts comma-separated strings (the common case) or returns an
-        empty set when unspecified.
-        """
-        raw = getattr(self, "DRIVE_PARENT_WHITELIST", "") or ""
-        parts = [p.strip() for p in raw.split(",") if p.strip()]
-        return set(parts)
+    # whitelist functionality removed intentionally; keep config minimal.
 
     @validator("LOG_LEVEL")
     def validate_log_level(cls, v: str) -> str:
@@ -82,21 +63,12 @@ def get_settings() -> Settings:
         use_env = True
 
     if not use_env:
-        # Temporarily disable env_file
+        # Temporarily disable env_file so pytest runs are not affected by local .env
         orig = getattr(Settings.Config, "env_file", None)
         Settings.Config.env_file = None
-        # If the current env var matches the value captured at import time,
-        # temporarily remove it so tests that expect an empty whitelist work.
-        popped = False
-        cur = os.environ.get("DRIVE_PARENT_WHITELIST")
-        if cur is not None and cur == ORIGINAL_DRIVE_PARENT_WHITELIST:
-            os.environ.pop("DRIVE_PARENT_WHITELIST", None)
-            popped = True
         try:
             inst = Settings()
         finally:
-            if popped:
-                os.environ["DRIVE_PARENT_WHITELIST"] = ORIGINAL_DRIVE_PARENT_WHITELIST or ""
             Settings.Config.env_file = orig
         return inst
 

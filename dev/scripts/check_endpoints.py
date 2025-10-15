@@ -8,7 +8,7 @@ paths = [
     "/id/1lg_2IIAR2vhUEsJoT7Jjml6039EJwOW0/",
 ]
 
-base = "http://127.0.0.1:3000"
+base = "http://127.0.0.1:80"
 
 for p in paths:
     url = base + p
