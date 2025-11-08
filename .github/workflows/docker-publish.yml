@@ -1,0 +1,70 @@
+name: Build and publish Docker image
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ 'v*', 'release-*' ]
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:latest
+            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:${{ github.sha }}
+          file: ./Dockerfile
+
+      - name: Attempt to set package visibility to public (org or user)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PKG: ${{ github.event.repository.name }}
+        run: |
+          set -e
+          API_URL_ORG="https://api.github.com/orgs/$OWNER/packages/container/$PKG/visibility"
+          API_URL_USER="https://api.github.com/users/$OWNER/packages/container/$PKG/visibility"
+          PAYLOAD='{"visibility":"public"}'
+
+          echo "Trying org endpoint: $API_URL_ORG"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" $API_URL_ORG -d "$PAYLOAD" || true)
+          if [ "$code" = "200" ] || [ "$code" = "201" ]; then
+            echo "Package visibility set to public (org)."
+            exit 0
+          fi
+
+          echo "Org endpoint returned HTTP $code, trying user endpoint: $API_URL_USER"
+          code2=$(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" $API_URL_USER -d "$PAYLOAD" || true)
+          if [ "$code2" = "200" ] || [ "$code2" = "201" ]; then
+            echo "Package visibility set to public (user)."
+            exit 0
+          fi
+
+          echo "Could not set package visibility automatically (org returned $code, user returned $code2)."
+          echo "If the package exists in GHCR, set its visibility to public manually in the GitHub Packages UI: https://github.com/${OWNER}?tab=packages"
+          # Do not fail the job because push already succeeded; visibility can be adjusted manually.
